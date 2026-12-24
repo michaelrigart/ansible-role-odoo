@@ -185,7 +185,9 @@ in its own checkout with default variables, and then checks:
    with mode 0640.
 
 The script then applies the `configuration` tag alone with `odoo_config: /etc/odoo.conf` and repeats
-these checks. Last, `tests/refuse.yml` applies the role to paths that `odoo` redirected to a
+these checks. It applies the `package` tag twice with one directory below the home of `odoo` and one
+that only root can create: both belong to `odoo` with mode 0750, and the second run changes nothing.
+Last, `tests/refuse.yml` applies the role to paths that `odoo` redirected to a
 directory of root: the role must stop at `systemd-tmpfiles` and leave that directory as it was.
 
 A small `git` wrapper in the container redirects Odoo's URL to a copy that holds only the newest
