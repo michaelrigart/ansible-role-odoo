@@ -65,25 +65,22 @@
     state: directory
     mode: '0750'
   loop: '{{ odoo_directories }}'
+  register: odoo_own_directories
   failed_when: false
 
-- name: Read the odoo directories
-  ansible.builtin.stat:
-    path: '{{ item }}'
-    follow: true
-  loop: '{{ odoo_directories }}'
-  register: odoo_directory_states
-
-- name: Create the other directories without following links of odoo
+- name: Create the other directories as root, but not through links of odoo
   ansible.builtin.command:
     cmd: systemd-tmpfiles --create -
     stdin: 'd "{{ item.item }}" 0750 {{ odoo_user.username }} {{ odoo_user.username }}'
-  loop: '{{ odoo_directory_states.results }}'
+    chdir: '{{ item.item | dirname }}'
+  environment:
+    SYSTEMD_LOG_LEVEL: warning
+  loop: '{{ odoo_own_directories.results }}'
   loop_control:
     label: '{{ item.item }}'
   when: >-
-    not item.stat.exists or not item.stat.isdir or item.stat.mode != '0750'
-    or item.stat.pw_name != odoo_user.username or item.stat.gr_name != odoo_user.username
+    item.state | default('') != 'directory' or item.mode != '0750'
+    or item.owner != odoo_user.username or item.group != odoo_user.username
   register: odoo_tmpfiles
   changed_when: true
   failed_when: odoo_tmpfiles.rc != 0 or odoo_tmpfiles.stderr | length > 0

@@ -55,50 +55,53 @@
     - role: '{{ playbook_dir }}/..'  # noqa: role-name[path]
 
   post_tasks:
-    - name: Wait until Odoo answers and reaches its database
-      ansible.builtin.uri:
-        url: http://127.0.0.1:8069/web/health?db_server_status=1
-      register: odoo_health
-      until: odoo_health.status == 200
-      retries: 30
-      delay: 2
+    - name: Check the result
+      tags: configuration
+      block:
+        - name: Wait until Odoo answers and reaches its database
+          ansible.builtin.uri:
+            url: http://127.0.0.1:8069/web/health?db_server_status=1
+          register: odoo_health
+          until: odoo_health.status == 200
+          retries: 30
+          delay: 2
 
-    - name: Read the state of the service
-      ansible.builtin.systemd_service:
-        name: odoo-server
-      register: odoo_service
+        - name: Read the state of the service
+          ansible.builtin.systemd_service:
+            name: odoo-server
+          register: odoo_service
 
-    - name: Read the owner of the process
-      ansible.builtin.stat:
-        path: '/proc/{{ odoo_service.status.MainPID }}'
-      register: odoo_process
+        - name: Read the owner of the process
+          ansible.builtin.stat:
+            path: '/proc/{{ odoo_service.status.MainPID }}'
+          register: odoo_process
 
-    - name: Read the installed Odoo version
-      ansible.builtin.command:
-        cmd: /srv/odoo/20.0/odoo-bin --version
-      become: true
-      become_user: odoo
-      register: odoo_version
-      changed_when: false
+        - name: Read the installed Odoo version
+          ansible.builtin.command:
+            cmd: /srv/odoo/20.0/odoo-bin --version
+          become: true
+          become_user: odoo
+          register: odoo_version
+          changed_when: false
 
-    - name: Read the wkhtmltopdf version
-      ansible.builtin.command:
-        cmd: wkhtmltopdf --version
-      register: odoo_wkhtmltopdf
-      changed_when: false
+        - name: Read the wkhtmltopdf version
+          ansible.builtin.command:
+            cmd: wkhtmltopdf --version
+          register: odoo_wkhtmltopdf
+          changed_when: false
 
-    - name: Read the owner and mode of the configuration
-      ansible.builtin.stat:
-        path: '{{ odoo_config }}'
-      register: odoo_config_file
+        - name: Read the owner and mode of the configuration
+          ansible.builtin.stat:
+            path: '{{ odoo_config }}'
+          register: odoo_config_file
 
-    - name: Check the installation
-      ansible.builtin.assert:
-        that:
-          - odoo_service.status.ActiveState == 'active'
-          - odoo_service.status.UnitFileState == 'enabled'
-          - odoo_process.stat.pw_name == 'odoo'
-          - "'20.0' in odoo_version.stdout"
-          - "'with patched qt' in odoo_wkhtmltopdf.stdout"
-          - odoo_config_file.stat.pw_name == 'odoo'
-          - odoo_config_file.stat.mode == '0640'
+        - name: Check the installation
+          ansible.builtin.assert:
+            that:
+              - odoo_service.status.ActiveState == 'active'
+              - odoo_service.status.UnitFileState == 'enabled'
+              - odoo_process.stat.pw_name == 'odoo'
+              - "'20.0' in odoo_version.stdout"
+              - "'with patched qt' in odoo_wkhtmltopdf.stdout"
+              - odoo_config_file.stat.pw_name == 'odoo'
+              - odoo_config_file.stat.mode == '0640'

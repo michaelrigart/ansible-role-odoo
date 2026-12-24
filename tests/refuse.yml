@@ -31,7 +31,9 @@
       rescue:
         - name: Keep the error
           ansible.builtin.set_fact:
-            odoo_refusal: '{{ ansible_failed_result | to_json }}'
+            odoo_refusals: >-
+              {{ ansible_failed_result.results | default([ansible_failed_result])
+              | selectattr('rc', 'defined') | map(attribute='rc') }}
 
     - name: Look for anything written through the link
       ansible.builtin.find:
@@ -48,8 +50,7 @@
     - name: Check that the role stopped and left the directory alone
       ansible.builtin.assert:
         that:
-          - odoo_refusal is defined
-          - odoo_refusal is search('unsafe path transition|not writable')
+          - 73 in odoo_refusals | default([])
           - odoo_linked_files.matched == 0
           - odoo_linked.stat.pw_name == 'root'
           - odoo_linked.stat.mode == '0755'

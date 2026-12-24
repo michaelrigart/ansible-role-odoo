@@ -1,17 +1,24 @@
 ---
 - name: Read the owner of the odoo-server config
+  become: true
+  become_user: '{{ odoo_user.username }}'
   ansible.builtin.stat:
     path: '{{ odoo_config }}'
+    get_attributes: false
+    get_checksum: false
+    get_mime: false
   register: odoo_config_file
 
-- name: Create the odoo-server config without following links of odoo
+- name: Create the odoo-server config as root, but not through links of odoo
   ansible.builtin.command:
     cmd: systemd-tmpfiles --create -
     stdin: 'f "{{ odoo_config }}" 0640 {{ odoo_user.username }} {{ odoo_user.username }}'
-  when: not odoo_config_file.stat.exists or odoo_config_file.stat.pw_name != odoo_user.username
-  register: odoo_tmpfiles
+    chdir: '{{ odoo_config | dirname }}'
+  when: >-
+    not odoo_config_file.stat.exists or not odoo_config_file.stat.isreg
+    or odoo_config_file.stat.pw_name | default('') != odoo_user.username
+    or odoo_config_file.stat.gr_name | default('') != odoo_user.username
   changed_when: true
-  failed_when: odoo_tmpfiles.rc != 0 or odoo_tmpfiles.stderr | length > 0
 
 - name: Copy the odoo-server config
   become: true
