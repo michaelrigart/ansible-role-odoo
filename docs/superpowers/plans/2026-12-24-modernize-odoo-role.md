@@ -1,5 +1,8 @@
 # Modernize the Odoo role: implementation plan
 
+**Status:** Completed on 2026-12-24, in the pull request of the branch `feat/modernize`. Do not run it
+again.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan
 > task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -48,11 +51,11 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
 
 **Produces:** `tests/install.sh <image>`, exit 0 only when every check passes.
 
-- [ ] **Step 1: `tests/Dockerfile`.** Build argument `IMAGE`. Installs `systemd`, `systemd-sysv`,
+- [x] **Step 1: `tests/Dockerfile`.** Build argument `IMAGE`. Installs `systemd`, `systemd-sysv`,
   `dbus`, `python3` and `sudo`, removes the apt lists, and adds the user `ansible` with
   `NOPASSWD: ALL`. Removes `/usr/sbin/policy-rc.d`, with which these images stop packages from
   starting their services: a real host has none. Command: `/sbin/init`.
-- [ ] **Step 2: `tests/test.yml`.** One named play on `all` with `become: true`.
+- [x] **Step 2: `tests/test.yml`.** One named play on `all` with `become: true`.
   - `pre_tasks`: install `git` and `postgresql`; make sure `postgresql` is started; clone
     `{{ odoo_user.odoo_repo }}` at `{{ odoo_user.odoo_version }}` to `/opt/odoo.git` with
     `--bare --depth 1`, only if it is not there; write `/etc/gitconfig` with
@@ -67,15 +70,15 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
       the role's variables;
     - `wkhtmltopdf --version` contains `with patched qt`;
     - `{{ odoo_config }}` belongs to `odoo` and has mode `0640`.
-- [ ] **Step 3: `tests/install.sh`.** Bash with `set -euo pipefail`. Builds the image, starts it
+- [x] **Step 3: `tests/install.sh`.** Bash with `set -euo pipefail`. Builds the image, starts it
   detached with `--privileged`, removes the container on exit, and waits for systemd. Runs
   `ansible-playbook -i <container>, -c community.docker.docker -u ansible tests/test.yml` twice.
   Fails when a run fails, when either output contains `deprecation warning` or `DeprecationWarning`
   in any case, or when the second recap is not `changed=0`. The container name contains the image
   name, so both systems can run at the same time.
-- [ ] **Step 4: see it fail.** `tests/install.sh debian:13` fails with
+- [x] **Step 4: see it fail.** `tests/install.sh debian:13` fails with
   `The 'ansible.builtin.include' action plugin has been removed`, and leaves no container behind.
-- [ ] **Step 5: commit** `Add an install test for Ubuntu 24.04 and Debian 13`.
+- [x] **Step 5: commit** `Add an install test for Ubuntu 24.04 and Debian 13`.
 
 ### Task 2: The role
 
@@ -87,12 +90,12 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
 
 **Consumes:** `tests/install.sh <image>`
 
-- [ ] **Step 1: defaults and meta** as the spec's Design section gives them. The wkhtmltopdf URL is
+- [x] **Step 1: defaults and meta** as the spec's Design section gives them. The wkhtmltopdf URL is
   `https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-3/wkhtmltox_0.12.6.1-3.<build>_<arch>.deb`
   with `jammy` for Ubuntu, `bookworm` for Debian, `amd64` for `x86_64` and `arm64` for `aarch64`.
-- [ ] **Step 2: `tasks/user.yml`.** Packages `acl` and `python3-psycopg2`, then group, user, and
+- [x] **Step 2: `tasks/user.yml`.** Packages `acl` and `python3-psycopg2`, then group, user, and
   `community.postgresql.postgresql_user` as today.
-- [ ] **Step 3: `tasks/installation.yml`.** Checkout, dependencies, wkhtmltopdf
+- [x] **Step 3: `tasks/installation.yml`.** Checkout, dependencies, wkhtmltopdf
   (`ansible.builtin.apt` with `deb:` set to the URL), directories. For the dependencies:
   - read `debian/control` as the `odoo` user, not as root;
   - drop comment lines, take every `Depends` and `Recommends` field of the file, split on commas,
@@ -104,14 +107,14 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
   - run `apt-get satisfy --yes --no-install-recommends --no-remove <list>` as an argument vector,
     with `DEBIAN_FRONTEND=noninteractive` and `LC_ALL=C`. It is changed unless a line starts with
     `0 upgraded, 0 newly installed`.
-- [ ] **Step 4: `tasks/configuration.yml`, templates, handler, `tasks/main.yml`** as the spec's
+- [x] **Step 4: `tasks/configuration.yml`, templates, handler, `tasks/main.yml`** as the spec's
   Design section gives them. The unit has `Type=simple`, `KillMode=mixed`,
   `After=network.target postgresql.service` and `WantedBy=multi-user.target`.
-- [ ] **Step 5: `.ansible-lint`** with `profile: production`.
-- [ ] **Step 6: check.** `ansible-playbook -i tests/inventory tests/test.yml --syntax-check` and
+- [x] **Step 5: `.ansible-lint`** with `profile: production`.
+- [x] **Step 6: check.** `ansible-playbook -i tests/inventory tests/test.yml --syntax-check` and
   `ansible-lint` exit 0 without a deprecation warning. `tests/install.sh ubuntu:24.04` and
   `tests/install.sh debian:13` exit 0.
-- [ ] **Step 7: commit** `Install Odoo 20.0 on Ubuntu 24.04 and Debian 13`.
+- [x] **Step 7: commit** `Install Odoo 20.0 on Ubuntu 24.04 and Debian 13`.
 
 ### Task 3: CI
 
@@ -119,15 +122,15 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
 
 **Files:** create `.github/workflows/ci.yml`
 
-- [ ] **Step 1: workflow.** On `pull_request`, `permissions: contents: read`, runner `ubuntu-24.04`,
+- [x] **Step 1: workflow.** On `pull_request`, `permissions: contents: read`, runner `ubuntu-24.04`,
   Python 3.13, checkout without persisted credentials.
   - Job `lint`: installs `ansible==14.2.0 ansible-lint==26.11.1 'cryptography<51'`, runs the syntax
     check and `ansible-lint`, and fails on a deprecation warning in either output, as Task 1 does.
   - Job `install`: matrix `ubuntu:24.04`, `debian:13`, without `fail-fast`; installs
     `ansible==14.2.0 'cryptography<51'` and runs `tests/install.sh ${{ matrix.image }}`.
-- [ ] **Step 2: check.** `ansible-lint` still passes. Each `run` command works locally as written.
+- [x] **Step 2: check.** `ansible-lint` still passes. Each `run` command works locally as written.
   The proof on GitHub's runners is the pull request's own run.
-- [ ] **Step 3: commit** `Run the lint and install checks on every pull request`.
+- [x] **Step 3: commit** `Run the lint and install checks on every pull request`.
 
 ### Task 4: README and the checks by hand
 
@@ -135,18 +138,18 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
 
 **Files:** modify `README.md`
 
-- [ ] **Step 1: README.** Supported systems, requirements, variables, a `Changes` section with every
+- [x] **Step 1: README.** Supported systems, requirements, variables, a `Changes` section with every
   row of the spec's table, the note on `admin_passwd`, and the note that the default wkhtmltopdf is
   unmaintained.
-- [ ] **Step 2: Review focus 1 to 5 by hand,** in a container built from `tests/Dockerfile`, with
+- [x] **Step 2: Review focus 1 to 5 by hand,** in a container built from `tests/Dockerfile`, with
   playbooks outside the repository. Number 3 uses committed revisions of a test repository, as the
   spec says. A defect found here is fixed in the role, and `tests/install.sh` runs again.
-- [ ] **Step 3: commit** `Describe the supported systems and changed defaults`.
+- [x] **Step 3: commit** `Describe the supported systems and changed defaults`.
 
 ### Finish
 
-- [ ] Run both install tests, the syntax check and `ansible-lint` on the final commit.
-- [ ] Set the spec's status to `Implemented`, naming the pull request of `feat/modernize`, and mark
+- [x] Run both install tests, the syntax check and `ansible-lint` on the final commit.
+- [x] Set the spec's status to `Implemented`, naming the pull request of `feat/modernize`, and mark
   this plan completed.
-- [ ] Final review of the whole branch, then the pre-merge review. Push, open the pull request, and
+- [x] Final review of the whole branch, then the pre-merge review. Push, open the pull request, and
   wait for CI.

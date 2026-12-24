@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install Ansible
-        run: pip install ansible==14.2.0 ansible-lint==26.11.1
+        run: pip install ansible==14.2.0 ansible-lint==26.11.1 'cryptography<51'
       - name: Check the syntax
         run: ansible-playbook -i tests/inventory tests/test.yml --syntax-check 2>&1 | tee syntax.log
       - name: Lint
@@ -47,6 +47,6 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install Ansible
-        run: pip install ansible==14.2.0
+        run: pip install ansible==14.2.0 'cryptography<51'
       - name: Install the role twice
         run: tests/install.sh ${{ matrix.image }}
