@@ -1,13 +1,18 @@
 ---
-- name: Read who owns the directory of the config
-  ansible.builtin.stat:
-    path: '{{ odoo_config | dirname }}'
-    follow: true
-  register: odoo_config_directory
+- name: Read who controls the path of the config
+  ansible.builtin.command:
+    argv:
+      - namei
+      - -l
+      - '{{ odoo_config }}'
+  register: odoo_config_path
+  changed_when: false
+  failed_when: odoo_config_path.stdout is not match('f:')
+  check_mode: false
 
 - name: Copy the odoo-server config
   become: true
-  become_user: "{{ odoo_user.username if odoo_config_directory.stat.pw_name | default('') == odoo_user.username else 'root' }}"
+  become_user: "{{ odoo_user.username if odoo_config_path.stdout is search(odoo_controls_path) else 'root' }}"
   ansible.builtin.template:
     src: odoo-server.conf.j2
     dest: '{{ odoo_config }}'

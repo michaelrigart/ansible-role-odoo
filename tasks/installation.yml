@@ -23,14 +23,15 @@
       | regex_findall('(?ms)^(?:Depends|Recommends):(.*?)(?=^\S|\Z)')
       | join(',') | split(',') | map('trim')
       | reject('equalto', '')
-      | reject('match', '^\$\{[^}]*\}$')
-      | reject('search', '(^|\| *)postgresql(-[0-9]+)?( *\(| *\||$)') }}
+      | reject('match', '^\$\{[^}]*\}$') }}
+    odoo_packages: >-
+      {{ odoo_dependencies | reject('search', '(^|\| )postgresql(-[0-9]+)?( |$)') }}
     odoo_dependency: '[a-z0-9][a-z0-9+.-]*[a-z0-9+]( \([<>=]+ [A-Za-z0-9.+:~-]+\))?'
   block:
     - name: Check the list of packages
       ansible.builtin.assert:
         that:
-          - odoo_dependencies | length > 0
+          - odoo_packages | length > 0
           - odoo_dependencies | reject('match', '^' ~ odoo_dependency ~ '( \| ' ~ odoo_dependency ~ ')*$') | length == 0
         fail_msg: debian/control in the Odoo source holds no usable list of packages
 
@@ -45,33 +46,38 @@
           - --option=DPkg::Lock::Timeout=60
           - --option=Dpkg::Options::=--force-confdef
           - --option=Dpkg::Options::=--force-confold
-          - "{{ odoo_dependencies | join(', ') }}"
+          - "{{ odoo_packages | join(', ') }}"
       environment:
         DEBIAN_FRONTEND: noninteractive
         LC_ALL: C
-      register: odoo_packages
-      changed_when: odoo_packages.stdout is not search('(?m)^0 upgraded, 0 newly installed')
+      register: odoo_satisfy
+      changed_when: odoo_satisfy.stdout is not search('(?m)^0 upgraded, 0 newly installed')
 
 - name: Install wkhtmltopdf
   ansible.builtin.apt:
     deb: '{{ odoo_wkhtmltopdf_package }}'
 
-- name: Read who owns the parents of the odoo directories
-  ansible.builtin.stat:
-    path: '{{ item | dirname }}'
-    follow: true
+- name: Read who controls the paths of the odoo directories
+  ansible.builtin.command:
+    argv:
+      - namei
+      - -l
+      - '{{ item }}'
   loop: '{{ odoo_directories }}'
-  register: odoo_directory_parents
+  register: odoo_directory_paths
+  changed_when: false
+  failed_when: odoo_directory_paths.stdout is not match('f:')
+  check_mode: false
 
 - name: Create odoo directories
   become: true
-  become_user: "{{ odoo_user.username if item.stat.pw_name | default('') == odoo_user.username else 'root' }}"
+  become_user: "{{ odoo_user.username if item.stdout is search(odoo_controls_path) else 'root' }}"
   ansible.builtin.file:
     path: '{{ item.item }}'
     state: directory
     owner: '{{ odoo_user.username }}'
     group: '{{ odoo_user.username }}'
     mode: '0750'
-  loop: '{{ odoo_directory_parents.results }}'
+  loop: '{{ odoo_directory_paths.results }}'
   loop_control:
     label: '{{ item.item }}'
