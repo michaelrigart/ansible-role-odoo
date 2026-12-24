@@ -1,11 +1,12 @@
 ---
-- name: Install the packages for creating the users
+- name: Install the packages the role needs
   ansible.builtin.apt:
     name:
       - acl
       - python3-psycopg2
     update_cache: true
     cache_valid_time: 3600
+  tags: package
 
 - name: Create group for user
   ansible.builtin.group:

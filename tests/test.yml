@@ -55,9 +55,9 @@
     - role: '{{ playbook_dir }}/..'  # noqa: role-name[path]
 
   post_tasks:
-    - name: Wait until Odoo answers
+    - name: Wait until Odoo answers and reaches its database
       ansible.builtin.uri:
-        url: http://127.0.0.1:8069/web/health
+        url: http://127.0.0.1:8069/web/health?db_server_status=1
       register: odoo_health
       until: odoo_health.status == 200
       retries: 30

@@ -3,7 +3,8 @@ set -euo pipefail
 
 image=${1:?usage: tests/install.sh <image>}
 tests=$(cd "$(dirname "$0")" && pwd)
-name="odoo-role-test-${image//[^a-z0-9]/-}"
+tag="odoo-role-test-${image//[^a-z0-9]/-}"
+name="$tag-$$"
 log=$(mktemp "${TMPDIR:-/tmp}/$name.XXXXXX")
 
 cleanup() {
@@ -12,8 +13,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker build --quiet --build-arg "IMAGE=$image" --tag "$name" "$tests"
-docker run --detach --privileged --name "$name" "$name"
+docker build --quiet --build-arg "IMAGE=$image" --tag "$tag" "$tests"
+docker run --detach --privileged --name "$name" "$tag"
 for _ in $(seq 60); do
   state=$(docker exec "$name" systemctl is-system-running 2> /dev/null || true)
   [[ $state == running || $state == degraded ]] && break

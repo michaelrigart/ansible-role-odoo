@@ -42,6 +42,9 @@
           - --yes
           - --no-install-recommends
           - --no-remove
+          - --option=DPkg::Lock::Timeout=60
+          - --option=Dpkg::Options::=--force-confdef
+          - --option=Dpkg::Options::=--force-confold
           - "{{ odoo_dependencies | join(', ') }}"
       environment:
         DEBIAN_FRONTEND: noninteractive

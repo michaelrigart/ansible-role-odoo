@@ -11,6 +11,7 @@ Supported systems: Ubuntu 24.04 and Debian 13, with Ansible 14 (ansible-core 2.2
 There are also some dependencies:
   * PostgreSQL on the same host, version 16 or later for Odoo 20.0
   * Git on the host
+  * A `debian/control` file in the Odoo source that lists the packages Odoo needs, also when you use your own repository. The role stops without it.
   * The `community.postgresql` collection, which the `ansible` package includes
   * Gathered facts, which the default wkhtmltopdf package is chosen by
 
