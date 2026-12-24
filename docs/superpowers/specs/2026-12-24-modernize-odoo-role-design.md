@@ -179,8 +179,9 @@ in its own checkout with default variables, and then checks:
 3. `wkhtmltopdf --version` reports the patched Qt, and the configuration file belongs to `odoo`
    with mode 0640.
 
-The container's Git redirects Odoo's URL to a copy that holds only the newest commit of 20.0. The
-role's own code runs unchanged; the test only avoids downloading Odoo's full history.
+One value differs from the defaults: `odoo_repo` points to a copy in the container that holds only
+the newest commit. The test makes that copy from the default URL and version, and so avoids
+downloading Odoo's full history (decision 1 below).
 
 By hand, once, before the pull request:
 - `odoo_service_state: stopped` with a changed configuration leaves the service stopped.
@@ -206,3 +207,20 @@ By hand, once, before the pull request:
   fully needs a checkout that `odoo` cannot write, which would change behaviour.
 - **wkhtmltopdf has a vulnerability that nobody fixes.** `odoo_wkhtmltopdf_package` lets a user
   switch to another build; the README says the default is unmaintained.
+
+## Decisions made without you
+
+1. **The install test overrides `odoo_repo`.** The design had Git redirect Odoo's URL to a small local
+   copy, so that every variable kept its default. Ansible's `git` module compares the remote's URL
+   after Git has rewritten it, so with a redirect it reports a change on every run, and the second
+   run can never be `changed=0`. Options: clone the full history in CI (GitHub gives the repository
+   as 19 GB), wrap `git` in the test container, or pass the copy's address as `odoo_repo`. Taken: the
+   last. Everything else in `odoo_user` is read from `defaults/main.yml`, and the copy is cloned from
+   the default URL, so a wrong default still fails the test. To reverse it, drop the override from
+   `tests/test.yml`; the test then clones the full history.
+2. **"No deprecation warning" means Ansible's own.** With the newest `cryptography` package,
+   `ansible-lint` also prints a `CryptographyDeprecationWarning` about DSA keys. It comes from
+   ansible-core's own code, on any role. Options: hold `cryptography` back in CI, hide the warning, or
+   leave it visible and not count it. Taken: the last, because the first two hide something real and
+   change nothing in this role. To reverse it, add an upper limit for `cryptography` to the
+   `pip install` lines in the workflow.

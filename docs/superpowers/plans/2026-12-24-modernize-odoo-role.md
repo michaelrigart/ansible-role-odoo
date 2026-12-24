@@ -53,11 +53,11 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
   `NOPASSWD: ALL`. Removes `/usr/sbin/policy-rc.d`, with which these images stop packages from
   starting their services: a real host has none. Command: `/sbin/init`.
 - [ ] **Step 2: `tests/test.yml`.** One named play on `all` with `become: true`.
-  - `pre_tasks`: install `git` and `postgresql`; make sure `postgresql` is started; clone
-    `{{ odoo_user.odoo_repo }}` at `{{ odoo_user.odoo_version }}` to `/opt/odoo.git` with
-    `--bare --depth 1`, only if it is not there; write `/etc/gitconfig` with
-    `[url "file:///opt/odoo.git"] insteadOf = {{ odoo_user.odoo_repo }}` and
-    `[safe] directory = /opt/odoo.git`.
+  - `vars`: `odoo_defaults`, read from the role's `defaults/main.yml`, and `odoo_user`, which is the
+    default with only `odoo_repo` replaced by `file:///opt/odoo.git` (the spec's decision 1).
+  - `pre_tasks`: install `git` and `postgresql`; make sure `postgresql` is started; clone the
+    default `odoo_repo` at the default `odoo_version` to `/opt/odoo.git` with `--bare --depth 1`,
+    only if it is not there; write `/etc/gitconfig` with `[safe] directory = /opt/odoo.git`.
   - `roles`: `"{{ playbook_dir }}/.."`, so that it always tests its own checkout.
   - `post_tasks`, none of which reports a change:
     - `http://127.0.0.1:8069/web/health` returns 200, retried for up to a minute;
