@@ -29,8 +29,8 @@ unit file, a lint configuration and a workflow are added. One increment.
      and neither they nor the install runs print a deprecation warning.
   3. `.github/workflows/ci.yml` runs 1 and 2 on every pull request, and is green on this one.
   4. The README names every changed default and behaviour listed under Changes a user sees.
-- **May touch.** This repository on the branch `feat/modernize`, and this line's own notes in the
-  queue. Not the other role repositories, not `master`, no forge settings.
+- **May touch.** This repository, on the branch `feat/modernize`. Not the other role repositories,
+  not `master`, no forge settings.
 - **Increments.** One.
 - **Dependencies.** Each was looked up at its registry on 2026-12-24 and is the intended one.
   - `community.postgresql`, <https://galaxy.ansible.com/ui/repo/published/community/postgresql/>,
@@ -50,22 +50,23 @@ unit file, a lint configuration and a workflow are added. One increment.
      `apt-get satisfy`, and the test playbook's relative path to the role.
   2. Something else in the role turns out broken on one of the two systems: fix it when a default
      install needs it, and name it in the README. Otherwise report it.
-  3. systemd does not run in a container on GitHub's runners: run the Ubuntu install on the runner
-     itself, keep Debian in a container without systemd, and check there that Odoo starts from the
-     unit's own command.
+  3. systemd does not run in a Docker container on GitHub's runners: find another way to run a full
+     systemd for both systems there. The checks in done-when 1 do not shrink. If no way works, the
+     pull request says that done-when 3 is not met.
   4. GitHub Actions turns out to be disabled for the repository: park switching it on for you.
 
 ## Current state
 
-- The role does not parse on ansible-core 2.21: `include` was removed.
-- `iteritems()` in the configuration template fails on Python 3.
-- The default Odoo, 8.0, needs Python 2, which neither system has.
-- The default wkhtmltopdf URL points to `download.gna.org`, which no longer exists.
+- The role does not parse on ansible-core 2.21, which removed `include`, and `iteritems()` in the
+  configuration template fails on Python 3.
+- The default Odoo, 8.0, needs Python 2, which neither system has. The default wkhtmltopdf URL
+  points to `download.gna.org`, which no longer exists.
 - The dependency step looks for `python-*` packages. Current Odoo lists `python3-*` packages, some
   as alternatives (`python3-pypdf2 | python3-pypdf`) and one that exists only as a virtual package
   (`python3-renderpm`).
 - The PostgreSQL user is created before anything installs psycopg2, which that module needs.
-- The log file task passes `;` and `chown` to `touch` as file names, so it never did its job.
+- The log file task passes `;` and `chown` to `touch` as file names, so it never did its job. Odoo
+  creates the file itself, in a directory it owns.
 - `tests/test.yml` refers to `../../ansible-role-odoo`, so in any other checkout directory it tests
   a different copy of the role.
 
@@ -93,8 +94,7 @@ distribution packages, answer 200 on `/web/health`, and render a barcode and a P
 
 **Service**
 1. *A systemd unit (chosen),* modelled on the one Odoo ships in `debian/odoo.service`.
-2. *Keep the init script.* systemd wraps it, but does not notice when Odoo dies: the service still
-   counts as started and Ansible leaves it down.
+2. *Keep the init script.* systemd wraps it, but does not notice when Odoo dies.
 
 ## Design
 
@@ -117,12 +117,17 @@ loaded with `import_tasks`, so the tags still reach the tasks inside.
     `Recommends`, without the `${…}` placeholders and without the PostgreSQL server, which the
     README leaves to the user. It adds `--no-install-recommends`. The task reports a change only
     when apt installed or upgraded something.
+  - Treats that list as untrusted, because the `odoo` user owns the checkout and apt runs as root:
+    the role stops when the list is empty or an entry is anything but package names, alternatives
+    and version limits, and `--no-remove` makes apt refuse to remove a package.
   - Installs wkhtmltopdf straight from its URL, not through a fixed file name in `/tmp` that
     another local user could prepare.
-  - Creates the directories, and the log file with its intended owner and mode.
+  - Creates the directories. The broken log file task goes: repaired, it would let root change the
+    owner of whatever the `odoo` user links to from its own log directory.
 - `configuration.yml`: writes the configuration to `odoo_config` and the unit to
   `/etc/systemd/system/odoo-server.service`. The configuration went to a fixed path before, while
-  the service read `odoo_config`; for the default both are the same.
+  the service read `odoo_config`; for the default both are the same. Its mode becomes 0640: it holds
+  `admin_passwd`, and another path may lack the protection of `/etc/odoo`, which only `odoo` enters.
 - `main.yml`: starts and enables the service, after a systemd reload.
 
 **`templates/odoo-server.service.j2`** runs `odoo_daemon` as `odoo_user.username` with the options
@@ -157,6 +162,7 @@ the default `admin_passwd`.
 | Service | init script | systemd unit, same name `odoo-server` | see Approaches |
 | Installed packages | Python packages Odoo lists | also its fonts and PostgreSQL client, plus `acl` and psycopg2 | needed on a clean system |
 | `odoo_config` set to another path | file still written to the default path | file written there | the service reads it there |
+| Mode of the configuration file | 0644 | 0640 | it holds the master password |
 | `odoo_service_state: stopped` | a configuration change starts Odoo | Odoo stays stopped | defect |
 
 ## Tests
@@ -170,15 +176,18 @@ and a developer run the same script.
 in its own checkout with default variables, and then checks:
 1. `/web/health` returns 200 once Odoo listens.
 2. `odoo-server` is active and enabled, and runs as `odoo`.
-3. `wkhtmltopdf --version` reports the patched Qt.
-4. The log file belongs to `odoo:root` with mode 0644.
+3. `wkhtmltopdf --version` reports the patched Qt, and the configuration file belongs to `odoo`
+   with mode 0640.
 
 The container's Git redirects Odoo's URL to a copy that holds only the newest commit of 20.0. The
 role's own code runs unchanged; the test only avoids downloading Odoo's full history.
 
-By hand, once, before the pull request: `odoo_service_state: stopped` with a changed configuration
-leaves the service stopped; a different `odoo_config` path is the one the service reads; a killed
-Odoo process shows as failed or inactive and the next run starts it.
+By hand, once, before the pull request:
+- `odoo_service_state: stopped` with a changed configuration leaves the service stopped.
+- With `odoo_config: /etc/odoo.conf` the service reads that file, and another user cannot.
+- A killed Odoo process shows as failed or inactive, and the next run starts it.
+- `Conflicts: git` added to the checkout's `debian/control` stops the role before apt runs, and so
+  does an empty list.
 
 ## Not in this change
 
@@ -191,6 +200,8 @@ Odoo process shows as failed or inactive and the next run starts it.
 
 - **A new commit on Odoo's 20.0 branch breaks CI** without a change here. The failure names the
   step; the default follows a branch today as well.
-- **GitHub or the package mirrors are down during CI.** Run the job again.
+- **A compromised `odoo` account edits `debian/control`.** The next run can then still install extra
+  packages from the system's own repositories, as today. It can no longer remove any. Closing this
+  fully needs a checkout that `odoo` cannot write, which would change behaviour.
 - **wkhtmltopdf has a vulnerability that nobody fixes.** `odoo_wkhtmltopdf_package` lets a user
   switch to another build; the README says the default is unmaintained.
