@@ -72,7 +72,7 @@
   ansible.builtin.command:
     cmd: systemd-tmpfiles --create -
     stdin: 'd "{{ item.item }}" 0750 {{ odoo_user.username }} {{ odoo_user.username }}'
-    chdir: '{{ item.item | dirname }}'
+    chdir: "{{ item.item | regex_replace('/+$', '') | dirname }}"
   environment:
     SYSTEMD_LOG_LEVEL: warning
   loop: '{{ odoo_own_directories.results }}'

@@ -33,7 +33,9 @@
           ansible.builtin.set_fact:
             odoo_refusals: >-
               {{ ansible_failed_result.results | default([ansible_failed_result])
-              | selectattr('rc', 'defined') | map(attribute='rc') }}
+              | selectattr('failed', 'defined') | selectattr('failed')
+              | selectattr('rc', 'defined') | selectattr('rc', 'in', [0, 73])
+              | map(attribute='stderr') }}
 
     - name: Look for anything written through the link
       ansible.builtin.find:
@@ -50,7 +52,7 @@
     - name: Check that the role stopped and left the directory alone
       ansible.builtin.assert:
         that:
-          - 73 in odoo_refusals | default([])
+          - odoo_refusals | default([]) | select | length == odoo_paths | default(1)
           - odoo_linked_files.matched == 0
           - odoo_linked.stat.pw_name == 'root'
           - odoo_linked.stat.mode == '0755'

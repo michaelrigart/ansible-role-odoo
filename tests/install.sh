@@ -43,7 +43,7 @@ run_twice
 run_playbook test.yml --tags configuration -e odoo_config=/etc/odoo.conf
 docker exec "$name" grep -q '^admin_passwd' /etc/odoo.conf
 
-run_twice --tags package -e '{"odoo_directories": ["/srv/odoo/custom/log", "/opt/odoo"]}'
+run_twice --tags package -e '{"odoo_directories": ["/srv/odoo/custom/log", "/opt/odoo/"]}'
 directories=$(docker exec "$name" stat -c '%U:%G %a' /srv/odoo/custom/log /opt/odoo)
 if [[ $directories != $'odoo:odoo 750\nodoo:odoo 750' ]]; then
   echo "$image: the custom directories have the wrong owner or mode" >&2
@@ -52,5 +52,6 @@ fi
 
 run_playbook refuse.yml -e odoo_part=configuration -e odoo_config=/srv/odoo/linked/odoo.conf
 run_playbook refuse.yml -e odoo_part=configuration -e odoo_config=/etc/odoo/linked.conf
-run_playbook refuse.yml -e '{"odoo_part": "installation", "odoo_directories": ["/srv/odoo/linked/log"]}'
+run_playbook refuse.yml \
+  -e '{"odoo_part": "installation", "odoo_paths": 2, "odoo_directories": ["/srv/odoo/linked/log", "/srv/odoo/linked"]}'
 echo "$image: passed"
