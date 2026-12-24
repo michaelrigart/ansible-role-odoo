@@ -28,11 +28,9 @@
           - /opt/odoo.git
         creates: /opt/odoo.git
 
-    - name: Redirect Git to the copy
+    - name: Let every user read the copy
       ansible.builtin.copy:
         content: |
-          [url "file:///opt/odoo.git"]
-          insteadOf = {{ odoo_user.odoo_repo }}
           [safe]
           directory = /opt/odoo.git
         dest: /etc/gitconfig
@@ -40,8 +38,21 @@
         group: root
         mode: '0644'
 
+    - name: Redirect Git to the copy, except when Ansible asks for the URL
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          case " $* " in
+            *" --get-url "*) exec /usr/bin/git "$@" ;;
+          esac
+          exec /usr/bin/git -c "url.file:///opt/odoo.git.insteadOf={{ odoo_user.odoo_repo }}" "$@"
+        dest: /usr/local/bin/git
+        owner: root
+        group: root
+        mode: '0755'
+
   roles:
-    - role: '{{ playbook_dir }}/..'
+    - role: '{{ playbook_dir }}/..'  # noqa: role-name[path]
 
   post_tasks:
     - name: Wait until Odoo answers
@@ -53,14 +64,13 @@
       delay: 2
 
     - name: Read the state of the service
-      ansible.builtin.command:
-        cmd: systemctl show odoo-server --property=ActiveState,UnitFileState,MainPID
+      ansible.builtin.systemd_service:
+        name: odoo-server
       register: odoo_service
-      changed_when: false
 
     - name: Read the owner of the process
       ansible.builtin.stat:
-        path: "/proc/{{ odoo_service.stdout | regex_search('MainPID=(\\d+)', '\\1') | first }}"
+        path: '/proc/{{ odoo_service.status.MainPID }}'
       register: odoo_process
 
     - name: Read the installed Odoo version
@@ -85,8 +95,8 @@
     - name: Check the installation
       ansible.builtin.assert:
         that:
-          - "'ActiveState=active' in odoo_service.stdout_lines"
-          - "'UnitFileState=enabled' in odoo_service.stdout_lines"
+          - odoo_service.status.ActiveState == 'active'
+          - odoo_service.status.UnitFileState == 'enabled'
           - odoo_process.stat.pw_name == 'odoo'
           - "'20.0' in odoo_version.stdout"
           - "'with patched qt' in odoo_wkhtmltopdf.stdout"

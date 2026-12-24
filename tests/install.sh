@@ -14,11 +14,15 @@ trap cleanup EXIT
 
 docker build --quiet --build-arg "IMAGE=$image" --tag "$name" "$tests"
 docker run --detach --privileged --name "$name" "$name"
-docker exec "$name" systemctl is-system-running --wait || true
+for _ in $(seq 60); do
+  state=$(docker exec "$name" systemctl is-system-running 2> /dev/null || true)
+  [[ $state == running || $state == degraded ]] && break
+  sleep 1
+done
 
 run_playbook() {
   ansible-playbook -i "$name," -c community.docker.docker -u ansible "$tests/test.yml" 2>&1 | tee "$log"
-  if grep -q 'DEPRECATION WARNING' "$log"; then
+  if grep -Eiq 'deprecation ?warning' "$log"; then
     echo "$image: the run printed a deprecation warning" >&2
     exit 1
   fi
