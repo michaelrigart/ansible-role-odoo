@@ -122,12 +122,15 @@ loaded with `import_tasks`, so the tags still reach the tasks inside.
     and version limits, and `--no-remove` makes apt refuse to remove a package.
   - Installs wkhtmltopdf straight from its URL, not through a fixed file name in `/tmp` that
     another local user could prepare.
-  - Creates the directories. The broken log file task goes: repaired, it would let root change the
-    owner of whatever the `odoo` user links to from its own log directory.
+  - Creates the directories as `odoo` where it can, and as root through `systemd-tmpfiles` where it
+    cannot (decision 2). The broken log file task goes: repaired, it would let root change the owner
+    of whatever the `odoo` user links to from its own log directory.
 - `configuration.yml`: writes the configuration to `odoo_config` and the unit to
   `/etc/systemd/system/odoo-server.service`. The configuration went to a fixed path before, while
   the service read `odoo_config`; for the default both are the same. Its mode becomes 0640: it holds
   `admin_passwd`, and another path may lack the protection of `/etc/odoo`, which only `odoo` enters.
+  For the same reason `--diff` does not show it. `odoo` writes the content itself; root only creates
+  the file where `odoo` cannot (decision 2).
 - `main.yml`: starts and enables the service, after a systemd reload.
 
 **`templates/odoo-server.service.j2`** runs `odoo_daemon` as `odoo_user.username` with the options
@@ -163,6 +166,8 @@ the default `admin_passwd`.
 | Installed packages | Python packages Odoo lists | also its fonts and PostgreSQL client, plus `acl` and psycopg2 | needed on a clean system |
 | `odoo_config` set to another path | file still written to the default path | file written there | the service reads it there |
 | Mode of the configuration file | 0644 | 0640 | it holds the master password |
+| Configuration file with `--diff` | shown | not shown | it holds the master password |
+| How `odoo_directories` and `odoo_config` are created | as root, through any link | as `odoo` where it can, otherwise as root in an existing directory; the role stops at a link or a path that `odoo` could have redirected | decision 2 |
 | `odoo_service_state: stopped` | a configuration change starts Odoo | Odoo stays stopped | defect |
 
 ## Tests
@@ -178,6 +183,10 @@ in its own checkout with default variables, and then checks:
 2. `odoo-server` is active and enabled, and runs as `odoo`.
 3. `wkhtmltopdf --version` reports the patched Qt, and the configuration file belongs to `odoo`
    with mode 0640.
+
+The script then applies the `configuration` tag alone with `odoo_config: /etc/odoo.conf` and repeats
+these checks. Last, `tests/refuse.yml` applies the role to paths that `odoo` redirected to a
+directory of root: the role must stop at `systemd-tmpfiles` and leave that directory as it was.
 
 A small `git` wrapper in the container redirects Odoo's URL to a copy that holds only the newest
 commit of 20.0, so the test does not download Odoo's full history. The role runs with its default
@@ -218,3 +227,13 @@ By hand, once, before the pull request:
    deprecation warning at all and this hides nothing. It affects only the CI jobs, not the role's
    users. To reverse it, remove `'cryptography<51'` from the two `pip install` lines in
    `.github/workflows/ci.yml` once an ansible-core release no longer prints the warning.
+2. **Root creates paths through `systemd-tmpfiles`, and `odoo` does the rest.** The role hands
+   `/etc/odoo` to `odoo`, and `odoo_config` and `odoo_directories` can name any path. Written as
+   root, a link placed by a compromised `odoo` account made root write to, or give away, whatever
+   the link pointed to; this was reproduced for both. Options: let root judge each path first, no
+   longer support paths outside `/etc/odoo`, or give root's part to a tool that refuses redirected
+   paths. The first was built twice, and each review found another way around it. Taken: the last.
+   `systemd-tmpfiles` is part of systemd on both systems. The cost: where `odoo` cannot create a
+   directory itself, its parent must exist, and the entry cannot be a link. To reverse it, restore
+   the single `file` and `template` tasks in `tasks/installation.yml` and `tasks/configuration.yml`,
+   which brings the hole back.
