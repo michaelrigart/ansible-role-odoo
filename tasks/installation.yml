@@ -24,7 +24,7 @@
       | join(',') | split(',') | map('trim')
       | reject('equalto', '')
       | reject('match', '^\$\{[^}]*\}$')
-      | reject('equalto', 'postgresql') }}
+      | reject('search', '(^|\| *)postgresql(-[0-9]+)?( *\(| *\||$)') }}
     odoo_dependency: '[a-z0-9][a-z0-9+.-]*[a-z0-9+]( \([<>=]+ [A-Za-z0-9.+:~-]+\))?'
   block:
     - name: Check the list of packages
@@ -56,11 +56,22 @@
   ansible.builtin.apt:
     deb: '{{ odoo_wkhtmltopdf_package }}'
 
+- name: Read who owns the parents of the odoo directories
+  ansible.builtin.stat:
+    path: '{{ item | dirname }}'
+    follow: true
+  loop: '{{ odoo_directories }}'
+  register: odoo_directory_parents
+
 - name: Create odoo directories
+  become: true
+  become_user: "{{ odoo_user.username if item.stat.pw_name | default('') == odoo_user.username else 'root' }}"
   ansible.builtin.file:
-    path: '{{ item }}'
+    path: '{{ item.item }}'
     state: directory
     owner: '{{ odoo_user.username }}'
     group: '{{ odoo_user.username }}'
     mode: '0750'
-  loop: '{{ odoo_directories }}'
+  loop: '{{ odoo_directory_parents.results }}'
+  loop_control:
+    label: '{{ item.item }}'

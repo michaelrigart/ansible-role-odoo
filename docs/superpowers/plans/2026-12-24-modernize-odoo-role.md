@@ -1,7 +1,7 @@
 # Modernize the Odoo role: implementation plan
 
-**Status:** Completed on 2026-12-24, in the pull request of the branch `feat/modernize`. Do not run it
-again.
+**Status:** Tasks 1 to 4 completed on 2026-12-24; do not run them again. The open steps under Finish
+belong to the pull request of the branch `feat/modernize`, which shows their outcome.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan
 > task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -148,8 +148,8 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
 
 ### Finish
 
-- [x] Run both install tests, the syntax check and `ansible-lint` on the final commit.
+- [ ] Run both install tests, the syntax check and `ansible-lint` on the final commit.
 - [x] Set the spec's status to `Implemented`, naming the pull request of `feat/modernize`, and mark
   this plan completed.
-- [x] Final review of the whole branch, then the pre-merge review. Push, open the pull request, and
+- [ ] Final review of the whole branch, then the pre-merge review. Push, open the pull request, and
   wait for CI.

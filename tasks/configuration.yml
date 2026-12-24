@@ -1,11 +1,20 @@
 ---
+- name: Read who owns the directory of the config
+  ansible.builtin.stat:
+    path: '{{ odoo_config | dirname }}'
+    follow: true
+  register: odoo_config_directory
+
 - name: Copy the odoo-server config
+  become: true
+  become_user: "{{ odoo_user.username if odoo_config_directory.stat.pw_name | default('') == odoo_user.username else 'root' }}"
   ansible.builtin.template:
     src: odoo-server.conf.j2
     dest: '{{ odoo_config }}'
     owner: '{{ odoo_user.username }}'
     group: '{{ odoo_user.username }}'
     mode: '0640'
+  diff: false
   notify: odoo_restart
 
 - name: Copy the systemd unit
