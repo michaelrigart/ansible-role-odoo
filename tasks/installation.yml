@@ -1,46 +1,86 @@
 ---
-
-- name: checkout source
-  become: 'yes'
+- name: Check out the source
+  become: true
   become_user: '{{ odoo_user.username }}'
-  git:
+  ansible.builtin.git:
     repo: '{{ odoo_user.odoo_repo }}'
     version: '{{ odoo_user.odoo_version }}'
     dest: '{{ odoo_user.home }}/{{ odoo_user.odoo_version }}'
   notify: odoo_restart
 
-- name: register python odoo dependencies through the debian/control script
-  shell: 'grep "python-" {{ odoo_user.home }}/{{ odoo_user.odoo_version }}/debian/control | sed -e"s/[, ]//g"'
-  register: odoo_dependencies
-  changed_when: False
+- name: Read the packages Odoo depends on
+  become: true
+  become_user: '{{ odoo_user.username }}'
+  ansible.builtin.slurp:
+    src: '{{ odoo_user.home }}/{{ odoo_user.odoo_version }}/debian/control'
+  register: odoo_control
 
-- name: install registered odoo dependencies
-  apt:
-    pkg: '{{ item }}'
-    state: installed
-    update_cache: yes
-    cache_valid_time: 3600
-  with_items: '{{ odoo_dependencies.stdout_lines }}'
+- name: Install the packages Odoo depends on
+  vars:
+    odoo_dependencies: >-
+      {{ odoo_control.content | b64decode
+      | regex_replace('(?m)^#.*\n', '')
+      | regex_findall('(?ms)^(?:Depends|Recommends):(.*?)(?=^\S|\Z)')
+      | join(',') | regex_replace('\s+', ' ') | split(',') | map('trim')
+      | reject('equalto', '')
+      | reject('match', '^\$\{[^}]*\}$') }}
+    odoo_packages: >-
+      {{ odoo_dependencies | reject('search', '(^|\| ?)postgresql(-[0-9]+)?([ (|]|$)') }}
+    odoo_dependency: '[a-z0-9][a-z0-9+.-]*[a-z0-9+]( ?\( ?[<>=]+ ?[A-Za-z0-9.+:~-]+ ?\))?'
+  block:
+    - name: Check the list of packages
+      ansible.builtin.assert:
+        that:
+          - odoo_packages | length > 0
+          - odoo_dependencies | reject('match', '^' ~ odoo_dependency ~ '( ?\| ?' ~ odoo_dependency ~ ')*$') | length == 0
+        fail_msg: debian/control in the Odoo source holds no usable list of packages
 
-- name: download wkhtmltopdf
-  get_url:
-    url: '{{ odoo_wkhtmltopdf_package }}'
-    dest: /tmp/wkhtmltopdf.deb
+    - name: Install the packages
+      ansible.builtin.command:
+        argv:
+          - apt-get
+          - satisfy
+          - --yes
+          - --no-install-recommends
+          - --no-remove
+          - --option=DPkg::Lock::Timeout=60
+          - --option=Dpkg::Options::=--force-confdef
+          - --option=Dpkg::Options::=--force-confold
+          - "{{ odoo_packages | join(', ') }}"
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+        LC_ALL: C
+      register: odoo_satisfy
+      changed_when: odoo_satisfy.stdout is not search('(?m)^0 upgraded, 0 newly installed')
 
-- name: install wkhtmltopdf
-  apt:
-    deb: /tmp/wkhtmltopdf.deb
+- name: Install wkhtmltopdf
+  ansible.builtin.apt:
+    deb: '{{ odoo_wkhtmltopdf_package }}'
 
-- name: create odoo directories
-  file:
+- name: Create the directories that odoo can create itself
+  become: true
+  become_user: '{{ odoo_user.username }}'
+  ansible.builtin.file:
     path: '{{ item }}'
     state: directory
-    owner: '{{ odoo_user.username }}'
-    group: '{{ odoo_user.username }}'
     mode: '0750'
-  with_items: '{{ odoo_directories }}'
+  loop: '{{ odoo_directories }}'
+  register: odoo_own_directories
+  failed_when: false
 
-- name: create the odoo log file
-  command: 'touch {{ odoo_log }}; chown {{ odoo_user.username }}:root {{ odoo_log }}; chmod 0644 {{ odoo_log }};'
-  args:
-    creates: '{{ odoo_log }}'
+- name: Create the other directories as root, but not through links of odoo
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create -
+    stdin: 'd "{{ item.item }}" 0750 {{ odoo_user.username }} {{ odoo_user.username }}'
+    chdir: "{{ item.item | regex_replace('/+$', '') | dirname }}"
+  environment:
+    SYSTEMD_LOG_LEVEL: warning
+  loop: '{{ odoo_own_directories.results }}'
+  loop_control:
+    label: '{{ item.item }}'
+  when: >-
+    item.state | default('') != 'directory' or item.mode != '0750'
+    or item.owner != odoo_user.username or item.group != odoo_user.username
+  register: odoo_tmpfiles
+  changed_when: true
+  failed_when: odoo_tmpfiles.rc != 0 or odoo_tmpfiles.stderr | length > 0

@@ -1,19 +1,41 @@
 ---
+- name: Read the owner of the odoo-server config
+  become: true
+  become_user: '{{ odoo_user.username }}'
+  ansible.builtin.stat:
+    path: '{{ odoo_config }}'
+    get_attributes: false
+    get_checksum: false
+    get_mime: false
+  register: odoo_config_file
 
-- name: copy the odoo-server config
-  template:
+- name: Create the odoo-server config as root, but not through links of odoo
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create -
+    stdin: 'f "{{ odoo_config }}" 0640 {{ odoo_user.username }} {{ odoo_user.username }}'
+    chdir: '{{ odoo_config | dirname }}'
+  when: >-
+    not odoo_config_file.stat.exists or not odoo_config_file.stat.isreg
+    or odoo_config_file.stat.pw_name | default('') != odoo_user.username
+    or odoo_config_file.stat.gr_name | default('') != odoo_user.username
+  changed_when: true
+
+- name: Copy the odoo-server config
+  become: true
+  become_user: '{{ odoo_user.username }}'
+  ansible.builtin.template:
     src: odoo-server.conf.j2
-    dest: /etc/odoo/odoo-server.conf
-    owner: '{{ odoo_user.username }}'
-    group: '{{ odoo_user.username }}'
-    mode: '0644'
+    dest: '{{ odoo_config }}'
+    mode: '0640'
+    unsafe_writes: true
+  diff: false
   notify: odoo_restart
 
-- name: copy the init script
-  template:
-    src: odoo-server.j2
-    dest: /etc/init.d/odoo-server
+- name: Copy the systemd unit
+  ansible.builtin.template:
+    src: odoo-server.service.j2
+    dest: /etc/systemd/system/odoo-server.service
     owner: root
     group: root
-    mode: '0755'
+    mode: '0644'
   notify: odoo_restart

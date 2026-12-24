@@ -1,0 +1,53 @@
+---
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install Ansible
+        run: pip install ansible==14.2.0 ansible-lint==26.11.1 'cryptography<51'
+      - name: Check the syntax
+        run: ansible-playbook -i tests/inventory tests/test.yml --syntax-check 2>&1 | tee syntax.log
+      - name: Lint
+        run: ansible-lint 2>&1 | tee lint.log
+      - name: Check for deprecation warnings
+        run: |
+          if grep -Ei 'deprecation ?warning' syntax.log lint.log; then exit 1; fi
+
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:24.04
+          - debian:13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install Ansible
+        run: pip install ansible==14.2.0 'cryptography<51'
+      - name: Install the role twice
+        run: tests/install.sh ${{ matrix.image }}

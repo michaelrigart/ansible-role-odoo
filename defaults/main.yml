@@ -1,5 +1,4 @@
 ---
-
 odoo_user:
   username: 'odoo'
   uid: '500'
@@ -7,24 +6,27 @@ odoo_user:
   shell: '/bin/bash'
   name: 'Odoo Instance User'
   home: '/srv/odoo'
-  createhomedir: 'yes'
+  createhomedir: true
   odoo_repo: 'https://github.com/odoo/odoo.git'
-  odoo_version: '8.0'
+  odoo_version: '20.0'
 odoo_server_config:
   options:
     admin_passwd: 'admin'
     db_host: 'False'
     db_port: 'False'
     db_user: 'odoo'
-    addons_path: '/srv/odoo/8.0/addons'
+    addons_path: '{{ odoo_user.home }}/{{ odoo_user.odoo_version }}/addons'
     logfile: '/var/log/odoo/odoo-server.log'
     log_level: 'error'
-odoo_daemon: '/srv/odoo/8.0/openerp-server'
+odoo_daemon: '{{ odoo_user.home }}/{{ odoo_user.odoo_version }}/odoo-bin'
 odoo_config: '/etc/odoo/odoo-server.conf'
 odoo_directories:
   - '/etc/odoo'
   - '/var/log/odoo'
 odoo_log: '/var/log/odoo/odoo-server.log'
 odoo_service_state: 'started'
-odoo_service_enabled: 'yes'
-odoo_wkhtmltopdf_package: 'http://download.gna.org/wkhtmltopdf/0.12/0.12.2.1/wkhtmltox-0.12.2.1_linux-trusty-amd64.deb'
+odoo_service_enabled: true
+odoo_wkhtmltopdf_package: >-
+  https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-3/wkhtmltox_0.12.6.1-3.{{
+  {'Ubuntu': 'jammy', 'Debian': 'bookworm'}[ansible_facts['distribution']] }}_{{
+  {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}.deb

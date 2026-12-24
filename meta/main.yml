@@ -1,14 +1,19 @@
 ---
 galaxy_info:
+  role_name: odoo
+  namespace: michaelrigart
   author: Michaël Rigart
   description: An ansible role for installing and configuring Odoo.
   company: Netronix.be
   license: GPLv3
-  min_ansible_version: 2.2
+  min_ansible_version: '2.21'
   platforms:
     - name: Ubuntu
       versions:
-        - all
-  categories:
+        - noble
+    - name: Debian
+      versions:
+        - trixie
+  galaxy_tags:
     - web
 dependencies: []

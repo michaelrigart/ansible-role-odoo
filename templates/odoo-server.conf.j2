@@ -1,7 +1,7 @@
-{% for section, options in odoo_server_config.iteritems() %}
+{% for section, options in odoo_server_config.items() %}
 [{{ section }}]
 
-{% for key, value in options.iteritems() %}
+{% for key, value in options.items() %}
 {{ key }} = {{ value }}
 {% endfor %}
 
