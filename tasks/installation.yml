@@ -57,27 +57,33 @@
   ansible.builtin.apt:
     deb: '{{ odoo_wkhtmltopdf_package }}'
 
-- name: Read who controls the paths of the odoo directories
-  ansible.builtin.command:
-    argv:
-      - namei
-      - -l
-      - '{{ item }}'
-  loop: '{{ odoo_directories }}'
-  register: odoo_directory_paths
-  changed_when: false
-  failed_when: odoo_directory_paths.stdout is not match('f:')
-  check_mode: false
-
-- name: Create odoo directories
+- name: Create the directories that odoo can create itself
   become: true
-  become_user: "{{ odoo_user.username if item.stdout is search(odoo_controls_path) else 'root' }}"
+  become_user: '{{ odoo_user.username }}'
   ansible.builtin.file:
-    path: '{{ item.item }}'
+    path: '{{ item }}'
     state: directory
-    owner: '{{ odoo_user.username }}'
-    group: '{{ odoo_user.username }}'
     mode: '0750'
-  loop: '{{ odoo_directory_paths.results }}'
+  loop: '{{ odoo_directories }}'
+  failed_when: false
+
+- name: Read the odoo directories
+  ansible.builtin.stat:
+    path: '{{ item }}'
+    follow: true
+  loop: '{{ odoo_directories }}'
+  register: odoo_directory_states
+
+- name: Create the other directories without following links of odoo
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create -
+    stdin: 'd "{{ item.item }}" 0750 {{ odoo_user.username }} {{ odoo_user.username }}'
+  loop: '{{ odoo_directory_states.results }}'
   loop_control:
     label: '{{ item.item }}'
+  when: >-
+    not item.stat.exists or not item.stat.isdir or item.stat.mode != '0750'
+    or item.stat.pw_name != odoo_user.username or item.stat.gr_name != odoo_user.username
+  register: odoo_tmpfiles
+  changed_when: true
+  failed_when: odoo_tmpfiles.rc != 0 or odoo_tmpfiles.stderr | length > 0

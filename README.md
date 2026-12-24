@@ -58,6 +58,7 @@ The role no longer supports systems older than the ones above, and it does not u
 | `odoo_config` set to another path | the file was still written to `/etc/odoo/odoo-server.conf` | the file is written to that path |
 | Mode of the configuration file | 0644 | 0640 |
 | Configuration file with `--diff` | shown, with `admin_passwd` | not shown |
+| Links in `odoo_directories` and `odoo_config` | followed or replaced as root | the role stops when root would have to act on one |
 | `odoo_service_state: stopped` | a changed configuration started Odoo | Odoo stays stopped |
 
 Example Playbook

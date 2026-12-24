@@ -1,0 +1,55 @@
+---
+- name: Apply a part of the role to a path that the odoo user redirected
+  hosts: all
+  become: true
+  tasks:
+    - name: Create a directory that belongs to root
+      ansible.builtin.file:
+        path: /opt/linked
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Link to it as odoo
+      become: true
+      become_user: odoo
+      ansible.builtin.file:
+        src: /opt/linked
+        dest: '{{ item }}'
+        state: link
+      loop:
+        - /srv/odoo/linked
+        - /etc/odoo/linked.conf
+
+    - name: Apply the role
+      block:
+        - name: Apply the part under test
+          ansible.builtin.include_role:
+            name: '{{ playbook_dir }}/..'  # noqa: role-name[path]
+            tasks_from: '{{ odoo_part }}'
+      rescue:
+        - name: Keep the error
+          ansible.builtin.set_fact:
+            odoo_refusal: '{{ ansible_failed_result | to_json }}'
+
+    - name: Look for anything written through the link
+      ansible.builtin.find:
+        paths: /opt/linked
+        file_type: any
+        hidden: true
+      register: odoo_linked_files
+
+    - name: Read the directory of root
+      ansible.builtin.stat:
+        path: /opt/linked
+      register: odoo_linked
+
+    - name: Check that the role stopped and left the directory alone
+      ansible.builtin.assert:
+        that:
+          - odoo_refusal is defined
+          - odoo_refusal is search('unsafe path transition|not writable')
+          - odoo_linked_files.matched == 0
+          - odoo_linked.stat.pw_name == 'root'
+          - odoo_linked.stat.mode == '0755'

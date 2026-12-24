@@ -1,24 +1,26 @@
 ---
-- name: Read who controls the path of the config
+- name: Read the owner of the odoo-server config
+  ansible.builtin.stat:
+    path: '{{ odoo_config }}'
+  register: odoo_config_file
+
+- name: Create the odoo-server config without following links of odoo
   ansible.builtin.command:
-    argv:
-      - namei
-      - -l
-      - '{{ odoo_config }}'
-  register: odoo_config_path
-  changed_when: false
-  failed_when: odoo_config_path.stdout is not match('f:')
-  check_mode: false
+    cmd: systemd-tmpfiles --create -
+    stdin: 'f "{{ odoo_config }}" 0640 {{ odoo_user.username }} {{ odoo_user.username }}'
+  when: not odoo_config_file.stat.exists or odoo_config_file.stat.pw_name != odoo_user.username
+  register: odoo_tmpfiles
+  changed_when: true
+  failed_when: odoo_tmpfiles.rc != 0 or odoo_tmpfiles.stderr | length > 0
 
 - name: Copy the odoo-server config
   become: true
-  become_user: "{{ odoo_user.username if odoo_config_path.stdout is search(odoo_controls_path) else 'root' }}"
+  become_user: '{{ odoo_user.username }}'
   ansible.builtin.template:
     src: odoo-server.conf.j2
     dest: '{{ odoo_config }}'
-    owner: '{{ odoo_user.username }}'
-    group: '{{ odoo_user.username }}'
     mode: '0640'
+    unsafe_writes: true
   diff: false
   notify: odoo_restart
 

@@ -1,20 +1,15 @@
 ---
-- name: Set up Odoo
-  vars:
-    odoo_user_groups: "{{ ([odoo_user.username] + odoo_user.groups) | map('regex_escape') | join('|') }}"
-    odoo_controls_path: '(?m)^(\S+ +{{ odoo_user.username | regex_escape }} |[^l]\S{4}w\S* +\S+ +({{ odoo_user_groups }}) |[^l]\S{7}w).*\n'
-  block:
-    - name: Create the users
-      ansible.builtin.import_tasks: user.yml
-      tags: users
+- name: Create the users
+  ansible.builtin.import_tasks: user.yml
+  tags: users
 
-    - name: Install Odoo
-      ansible.builtin.import_tasks: installation.yml
-      tags: package
+- name: Install Odoo
+  ansible.builtin.import_tasks: installation.yml
+  tags: package
 
-    - name: Configure Odoo
-      ansible.builtin.import_tasks: configuration.yml
-      tags: configuration
+- name: Configure Odoo
+  ansible.builtin.import_tasks: configuration.yml
+  tags: configuration
 
 - name: Set the state of the odoo-server service
   ansible.builtin.systemd_service:
