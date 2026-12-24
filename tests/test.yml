@@ -1,3 +1,94 @@
-- hosts: all
+---
+- name: Install Odoo with the role's defaults
+  hosts: all
+  become: true
+  pre_tasks:
+    - name: Install the requirements of the role
+      ansible.builtin.apt:
+        name:
+          - git
+          - postgresql
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Start PostgreSQL
+      ansible.builtin.systemd_service:
+        name: postgresql
+        state: started
+
+    - name: Copy the newest commit of Odoo
+      ansible.builtin.command:
+        argv:
+          - git
+          - clone
+          - --bare
+          - --depth=1
+          - --branch={{ odoo_user.odoo_version }}
+          - '{{ odoo_user.odoo_repo }}'
+          - /opt/odoo.git
+        creates: /opt/odoo.git
+
+    - name: Redirect Git to the copy
+      ansible.builtin.copy:
+        content: |
+          [url "file:///opt/odoo.git"]
+          insteadOf = {{ odoo_user.odoo_repo }}
+          [safe]
+          directory = /opt/odoo.git
+        dest: /etc/gitconfig
+        owner: root
+        group: root
+        mode: '0644'
+
   roles:
-    - { role: ../../ansible-role-odoo, become: true }
+    - role: '{{ playbook_dir }}/..'
+
+  post_tasks:
+    - name: Wait until Odoo answers
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8069/web/health
+      register: odoo_health
+      until: odoo_health.status == 200
+      retries: 30
+      delay: 2
+
+    - name: Read the state of the service
+      ansible.builtin.command:
+        cmd: systemctl show odoo-server --property=ActiveState,UnitFileState,MainPID
+      register: odoo_service
+      changed_when: false
+
+    - name: Read the owner of the process
+      ansible.builtin.stat:
+        path: "/proc/{{ odoo_service.stdout | regex_search('MainPID=(\\d+)', '\\1') | first }}"
+      register: odoo_process
+
+    - name: Read the installed Odoo version
+      ansible.builtin.command:
+        cmd: /srv/odoo/20.0/odoo-bin --version
+      become: true
+      become_user: odoo
+      register: odoo_version
+      changed_when: false
+
+    - name: Read the wkhtmltopdf version
+      ansible.builtin.command:
+        cmd: wkhtmltopdf --version
+      register: odoo_wkhtmltopdf
+      changed_when: false
+
+    - name: Read the owner and mode of the configuration
+      ansible.builtin.stat:
+        path: '{{ odoo_config }}'
+      register: odoo_config_file
+
+    - name: Check the installation
+      ansible.builtin.assert:
+        that:
+          - "'ActiveState=active' in odoo_service.stdout_lines"
+          - "'UnitFileState=enabled' in odoo_service.stdout_lines"
+          - odoo_process.stat.pw_name == 'odoo'
+          - "'20.0' in odoo_version.stdout"
+          - "'with patched qt' in odoo_wkhtmltopdf.stdout"
+          - odoo_config_file.stat.pw_name == 'odoo'
+          - odoo_config_file.stat.mode == '0640'
