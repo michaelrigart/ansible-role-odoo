@@ -1,7 +1,7 @@
 # Bring the Odoo role up to date
 
 **Status:** In progress
-**Sign-off:** pending
+**Sign-off:** Michael, 2026-12-24: "I follow your recommendations"
 **Size:** about 400 lines of non-test code, added plus deleted. It rests on the files listed under
 Design: the init script (70 lines) goes, the four task files and the defaults are rewritten, and a
 unit file, a lint configuration and a workflow are added. One increment.
