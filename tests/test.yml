@@ -76,6 +76,11 @@
             path: '/proc/{{ odoo_service.status.MainPID }}'
           register: odoo_process
 
+        - name: Read the command line of the process
+          ansible.builtin.slurp:
+            src: '/proc/{{ odoo_service.status.MainPID }}/cmdline'
+          register: odoo_command_line
+
         - name: Read the installed Odoo version
           ansible.builtin.command:
             cmd: /srv/odoo/20.0/odoo-bin --version
@@ -101,6 +106,7 @@
               - odoo_service.status.ActiveState == 'active'
               - odoo_service.status.UnitFileState == 'enabled'
               - odoo_process.stat.pw_name == 'odoo'
+              - odoo_command_line.content | b64decode is search('--config.' ~ odoo_config | regex_escape ~ '.')
               - "'20.0' in odoo_version.stdout"
               - "'with patched qt' in odoo_wkhtmltopdf.stdout"
               - odoo_config_file.stat.pw_name == 'odoo'

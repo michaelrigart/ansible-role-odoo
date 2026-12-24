@@ -21,18 +21,18 @@
       {{ odoo_control.content | b64decode
       | regex_replace('(?m)^#.*\n', '')
       | regex_findall('(?ms)^(?:Depends|Recommends):(.*?)(?=^\S|\Z)')
-      | join(',') | split(',') | map('trim')
+      | join(',') | regex_replace('\s+', ' ') | split(',') | map('trim')
       | reject('equalto', '')
       | reject('match', '^\$\{[^}]*\}$') }}
     odoo_packages: >-
-      {{ odoo_dependencies | reject('search', '(^|\| )postgresql(-[0-9]+)?( |$)') }}
-    odoo_dependency: '[a-z0-9][a-z0-9+.-]*[a-z0-9+]( \([<>=]+ [A-Za-z0-9.+:~-]+\))?'
+      {{ odoo_dependencies | reject('search', '(^|\| ?)postgresql(-[0-9]+)?([ (|]|$)') }}
+    odoo_dependency: '[a-z0-9][a-z0-9+.-]*[a-z0-9+]( ?\( ?[<>=]+ ?[A-Za-z0-9.+:~-]+ ?\))?'
   block:
     - name: Check the list of packages
       ansible.builtin.assert:
         that:
           - odoo_packages | length > 0
-          - odoo_dependencies | reject('match', '^' ~ odoo_dependency ~ '( \| ' ~ odoo_dependency ~ ')*$') | length == 0
+          - odoo_dependencies | reject('match', '^' ~ odoo_dependency ~ '( ?\| ?' ~ odoo_dependency ~ ')*$') | length == 0
         fail_msg: debian/control in the Odoo source holds no usable list of packages
 
     - name: Install the packages
