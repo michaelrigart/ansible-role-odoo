@@ -129,8 +129,8 @@ loaded with `import_tasks`, so the tags still reach the tasks inside.
   `/etc/systemd/system/odoo-server.service`. The configuration went to a fixed path before, while
   the service read `odoo_config`; for the default both are the same. Its mode becomes 0640: it holds
   `admin_passwd`, and another path may lack the protection of `/etc/odoo`, which only `odoo` enters.
-  For the same reason `--diff` does not show it. `odoo` writes the content itself; root only creates
-  the file where `odoo` cannot (decision 2).
+  For the same reason `--diff` does not show it. Root creates a missing file through
+  `systemd-tmpfiles`, and `odoo` writes the content (decision 2).
 - `main.yml`: starts and enables the service, after a systemd reload.
 
 **`templates/odoo-server.service.j2`** runs `odoo_daemon` as `odoo_user.username` with the options
@@ -167,7 +167,9 @@ the default `admin_passwd`.
 | `odoo_config` set to another path | file still written to the default path | file written there | the service reads it there |
 | Mode of the configuration file | 0644 | 0640 | it holds the master password |
 | Configuration file with `--diff` | shown | not shown | it holds the master password |
-| How `odoo_directories` and `odoo_config` are created | as root, through any link | as `odoo` where it can, otherwise as root in an existing directory; the role stops at a link or a path that `odoo` could have redirected | decision 2 |
+| Creating `odoo_directories` | as root | as `odoo` where it can, otherwise as root in an existing directory | decision 2 |
+| Creating `odoo_config` | as root | as root in an existing directory; `odoo` writes the content | decision 2 |
+| Links in those paths | followed as root | root creates nothing at a link, or on a path that leads from an ordinary user's directory into another user's; the role stops there | decision 2 |
 | `odoo_service_state: stopped` | a configuration change starts Odoo | Odoo stays stopped | defect |
 
 ## Tests
@@ -235,7 +237,7 @@ By hand, once, before the pull request:
    the link pointed to; this was reproduced for both. Options: let root judge each path first, no
    longer support paths outside `/etc/odoo`, or give root's part to a tool that refuses redirected
    paths. The first was built twice, and each review found another way around it. Taken: the last.
-   `systemd-tmpfiles` is part of systemd on both systems. The cost: where `odoo` cannot create a
-   directory itself, its parent must exist, and the entry cannot be a link. To reverse it, restore
-   the single `file` and `template` tasks in `tasks/installation.yml` and `tasks/configuration.yml`,
-   which brings the hole back.
+   `systemd-tmpfiles` is part of systemd on both systems. The cost: what root creates needs an
+   existing parent directory, cannot be a link, and cannot lie on a path that leads from an ordinary
+   user's directory into another user's. To reverse it, restore the single `file` and `template`
+   tasks in `tasks/installation.yml` and `tasks/configuration.yml`, which brings the hole back.
