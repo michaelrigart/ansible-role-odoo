@@ -1,19 +1,18 @@
 ---
-
-- name: copy the odoo-server config
-  template:
+- name: Copy the odoo-server config
+  ansible.builtin.template:
     src: odoo-server.conf.j2
-    dest: /etc/odoo/odoo-server.conf
+    dest: '{{ odoo_config }}'
     owner: '{{ odoo_user.username }}'
     group: '{{ odoo_user.username }}'
-    mode: '0644'
+    mode: '0640'
   notify: odoo_restart
 
-- name: copy the init script
-  template:
-    src: odoo-server.j2
-    dest: /etc/init.d/odoo-server
+- name: Copy the systemd unit
+  ansible.builtin.template:
+    src: odoo-server.service.j2
+    dest: /etc/systemd/system/odoo-server.service
     owner: root
     group: root
-    mode: '0755'
+    mode: '0644'
   notify: odoo_restart

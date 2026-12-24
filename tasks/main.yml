@@ -1,19 +1,20 @@
 ---
-
-- include: user.yml
+- name: Create the users
+  ansible.builtin.import_tasks: user.yml
   tags: users
 
-- include: installation.yml
+- name: Install Odoo
+  ansible.builtin.import_tasks: installation.yml
   tags: package
 
-- include: configuration.yml
+- name: Configure Odoo
+  ansible.builtin.import_tasks: configuration.yml
   tags: configuration
 
-- name: start/stop odoo-server service
-  service:
+- name: Set the state of the odoo-server service
+  ansible.builtin.systemd_service:
     name: odoo-server
     state: '{{ odoo_service_state }}'
     enabled: '{{ odoo_service_enabled }}'
+    daemon_reload: true
   tags: service
-
-

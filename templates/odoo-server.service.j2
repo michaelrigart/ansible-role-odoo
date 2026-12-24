@@ -1,0 +1,13 @@
+[Unit]
+Description=Odoo
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User={{ odoo_user.username }}
+Group={{ odoo_user.username }}
+ExecStart={{ odoo_daemon }} --config {{ odoo_config }} --logfile {{ odoo_log }}
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

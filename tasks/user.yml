@@ -1,26 +1,31 @@
 ---
+- name: Install the packages for creating the users
+  ansible.builtin.apt:
+    name:
+      - acl
+      - python3-psycopg2
+    update_cache: true
+    cache_valid_time: 3600
 
-- name: create group for user
-  group:
+- name: Create group for user
+  ansible.builtin.group:
     name: '{{ odoo_user.username }}'
     gid: '{{ odoo_user.uid }}'
-  when: odoo_user is defined
 
-- name: create user
-  user:
+- name: Create user
+  ansible.builtin.user:
     name: '{{ odoo_user.username }}'
     group: '{{ odoo_user.username }}'
-    groups: '{{ odoo_user.groups|join(",") }}'
+    groups: '{{ odoo_user.groups | join(",") }}'
     shell: '{{ odoo_user.shell }}'
     comment: '{{ odoo_user.name }}'
     uid: '{{ odoo_user.uid }}'
     home: '{{ odoo_user.home }}'
-    createhome: '{{ odoo_user.createhomedir }}'
-  when: odoo_user is defined
+    create_home: '{{ odoo_user.createhomedir }}'
 
-- name: create postgres odoo user
+- name: Create postgres odoo user
   become: true
   become_user: postgres
-  postgresql_user:
+  community.postgresql.postgresql_user:
     name: '{{ odoo_user.username }}'
     role_attr_flags: 'CREATEDB,NOCREATEROLE,NOSUPERUSER'
