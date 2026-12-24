@@ -31,8 +31,11 @@ and fails on the current role.
 Inputs that the install test does not cover. Task 4 checks each one by hand.
 1. `odoo_service_state: stopped` with a changed configuration: Odoo stays stopped.
 2. `odoo_config` in a directory anyone can enter: the service reads it, other users cannot.
-3. A tampered or empty dependency list: the role stops before apt runs.
-4. Odoo died since the last run: the next run starts it.
+3. A tampered or empty dependency list: the validation task stops the role before apt runs. Three
+   commits: the entry `Conflicts: git`, the entry `${misc:Depends} invalid` beside valid ones, and
+   only placeholders.
+4. Odoo's main process is killed: `systemctl is-active odoo-server` reports `failed` or `inactive`
+   before anything else runs, and the next run brings the service and `/web/health` back.
 5. `odoo_version: '19.0'`, set by replacing the whole `odoo_user`: Odoo 19 is installed and runs.
 
 ---
@@ -47,9 +50,10 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
 
 - [ ] **Step 1: `tests/Dockerfile`.** Build argument `IMAGE`. Installs `systemd`, `systemd-sysv`,
   `dbus`, `python3` and `sudo`, removes the apt lists, and adds the user `ansible` with
-  `NOPASSWD: ALL`. Command: `/sbin/init`.
+  `NOPASSWD: ALL`. Removes `/usr/sbin/policy-rc.d`, with which these images stop packages from
+  starting their services: a real host has none. Command: `/sbin/init`.
 - [ ] **Step 2: `tests/test.yml`.** One named play on `all` with `become: true`.
-  - `pre_tasks`: install `git` and `postgresql`; clone
+  - `pre_tasks`: install `git` and `postgresql`; make sure `postgresql` is started; clone
     `{{ odoo_user.odoo_repo }}` at `{{ odoo_user.odoo_version }}` to `/opt/odoo.git` with
     `--bare --depth 1`, only if it is not there; write `/etc/gitconfig` with
     `[url "file:///opt/odoo.git"] insteadOf = {{ odoo_user.odoo_repo }}` and
@@ -59,6 +63,8 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
     - `http://127.0.0.1:8069/web/health` returns 200, retried for up to a minute;
     - `systemctl show odoo-server` gives `ActiveState=active` and `UnitFileState=enabled`, and
       `/proc/<MainPID>` belongs to `odoo`;
+    - `/srv/odoo/20.0/odoo-bin --version` contains `20.0`, both written out here and not taken from
+      the role's variables;
     - `wkhtmltopdf --version` contains `with patched qt`;
     - `{{ odoo_config }}` belongs to `odoo` and has mode `0640`.
 - [ ] **Step 3: `tests/install.sh`.** Bash with `set -euo pipefail`. Builds the image, starts it
@@ -90,8 +96,8 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
   (`ansible.builtin.apt` with `deb:` set to the URL), directories. For the dependencies:
   - read `debian/control` as the `odoo` user, not as root;
   - drop comment lines, take every `Depends` and `Recommends` field of the file, split on commas,
-    and drop empty entries, those starting with `${`, and `postgresql`. `Build-Depends` and
-    `Pre-Depends` do not count;
+    and drop empty entries, those that are exactly one `${…}` placeholder, and `postgresql`.
+    `Build-Depends` and `Pre-Depends` do not count;
   - assert that the list is not empty and that every entry matches
     `^NAME( \(OP VERSION\))?( \| NAME( \(OP VERSION\))?)*$`, where `NAME` is
     `[a-z0-9][a-z0-9+.-]*[a-z0-9+]`, so that apt's `package-` form for a removal does not match;
