@@ -186,8 +186,9 @@ By hand, once, before the pull request:
 - `odoo_service_state: stopped` with a changed configuration leaves the service stopped.
 - With `odoo_config: /etc/odoo.conf` the service reads that file, and another user cannot.
 - A killed Odoo process shows as failed or inactive, and the next run starts it.
-- `Conflicts: git` added to the checkout's `debian/control` stops the role before apt runs, and so
-  does an empty list.
+- With `odoo_repo` set to a test repository whose committed `debian/control` has the entry
+  `Conflicts: git` inside `Depends`, the role stops at the validation task, before apt runs. The
+  same for a commit whose `Depends` and `Recommends` hold only placeholders.
 
 ## Not in this change
 
