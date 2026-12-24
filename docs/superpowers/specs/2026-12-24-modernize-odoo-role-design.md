@@ -179,9 +179,10 @@ in its own checkout with default variables, and then checks:
 3. `wkhtmltopdf --version` reports the patched Qt, and the configuration file belongs to `odoo`
    with mode 0640.
 
-One value differs from the defaults: `odoo_repo` points to a copy in the container that holds only
-the newest commit. The test makes that copy from the default URL and version, and so avoids
-downloading Odoo's full history (decision 1 below).
+A small `git` wrapper in the container redirects Odoo's URL to a copy that holds only the newest
+commit of 20.0, so the test does not download Odoo's full history. The role runs with its default
+variables. The wrapper leaves out the call with which Ansible reads the remote's URL; otherwise
+Ansible sees another URL than the default one and reports a change on every run.
 
 By hand, once, before the pull request:
 - `odoo_service_state: stopped` with a changed configuration leaves the service stopped.
@@ -210,17 +211,10 @@ By hand, once, before the pull request:
 
 ## Decisions made without you
 
-1. **The install test overrides `odoo_repo`.** The design had Git redirect Odoo's URL to a small local
-   copy, so that every variable kept its default. Ansible's `git` module compares the remote's URL
-   after Git has rewritten it, so with a redirect it reports a change on every run, and the second
-   run can never be `changed=0`. Options: clone the full history in CI (GitHub gives the repository
-   as 19 GB), wrap `git` in the test container, or pass the copy's address as `odoo_repo`. Taken: the
-   last. Everything else in `odoo_user` is read from `defaults/main.yml`, and the copy is cloned from
-   the default URL, so a wrong default still fails the test. To reverse it, drop the override from
-   `tests/test.yml`; the test then clones the full history.
-2. **"No deprecation warning" means Ansible's own.** With the newest `cryptography` package,
-   `ansible-lint` also prints a `CryptographyDeprecationWarning` about DSA keys. It comes from
-   ansible-core's own code, on any role. Options: hold `cryptography` back in CI, hide the warning, or
-   leave it visible and not count it. Taken: the last, because the first two hide something real and
-   change nothing in this role. To reverse it, add an upper limit for `cryptography` to the
-   `pip install` lines in the workflow.
+1. **CI installs `cryptography` below version 51.** Ansible already depends on this library. From
+   version 51.0 it makes every Ansible command print a `CryptographyDeprecationWarning` about DSA
+   keys, which comes from ansible-core's own code and not from this role. Options: hide the warning,
+   not count it, or use an older version. Taken: the last, because done-when 2 asks for no
+   deprecation warning at all and this hides nothing. It affects only the CI jobs, not the role's
+   users. To reverse it, remove `'cryptography<51'` from the two `pip install` lines in
+   `.github/workflows/ci.yml` once an ansible-core release no longer prints the warning.

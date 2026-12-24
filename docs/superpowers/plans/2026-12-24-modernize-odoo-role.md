@@ -53,11 +53,11 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
   `NOPASSWD: ALL`. Removes `/usr/sbin/policy-rc.d`, with which these images stop packages from
   starting their services: a real host has none. Command: `/sbin/init`.
 - [ ] **Step 2: `tests/test.yml`.** One named play on `all` with `become: true`.
-  - `vars`: `odoo_defaults`, read from the role's `defaults/main.yml`, and `odoo_user`, which is the
-    default with only `odoo_repo` replaced by `file:///opt/odoo.git` (the spec's decision 1).
-  - `pre_tasks`: install `git` and `postgresql`; make sure `postgresql` is started; clone the
-    default `odoo_repo` at the default `odoo_version` to `/opt/odoo.git` with `--bare --depth 1`,
-    only if it is not there; write `/etc/gitconfig` with `[safe] directory = /opt/odoo.git`.
+  - `pre_tasks`: install `git` and `postgresql`; make sure `postgresql` is started; clone
+    `{{ odoo_user.odoo_repo }}` at `{{ odoo_user.odoo_version }}` to `/opt/odoo.git` with
+    `--bare --depth 1`, only if it is not there; write `/etc/gitconfig` with
+    `[safe] directory = /opt/odoo.git`; write the wrapper `/usr/local/bin/git`, which adds
+    `-c url.file:///opt/odoo.git.insteadOf=<odoo_repo>` to every call but those with `--get-url`.
   - `roles`: `"{{ playbook_dir }}/.."`, so that it always tests its own checkout.
   - `post_tasks`, none of which reports a change:
     - `http://127.0.0.1:8069/web/health` returns 200, retried for up to a minute;
@@ -70,9 +70,9 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
 - [ ] **Step 3: `tests/install.sh`.** Bash with `set -euo pipefail`. Builds the image, starts it
   detached with `--privileged`, removes the container on exit, and waits for systemd. Runs
   `ansible-playbook -i <container>, -c community.docker.docker -u ansible tests/test.yml` twice.
-  Fails when a run fails, when either output contains `DEPRECATION WARNING`, or when the second
-  recap is not `changed=0`. The container name contains the image name, so both systems can run at
-  the same time.
+  Fails when a run fails, when either output contains `deprecation warning` or `DeprecationWarning`
+  in any case, or when the second recap is not `changed=0`. The container name contains the image
+  name, so both systems can run at the same time.
 - [ ] **Step 4: see it fail.** `tests/install.sh debian:13` fails with
   `The 'ansible.builtin.include' action plugin has been removed`, and leaves no container behind.
 - [ ] **Step 5: commit** `Add an install test for Ubuntu 24.04 and Debian 13`.
@@ -121,10 +121,10 @@ Inputs that the install test does not cover. Task 4 checks each one by hand.
 
 - [ ] **Step 1: workflow.** On `pull_request`, `permissions: contents: read`, runner `ubuntu-24.04`,
   Python 3.13, checkout without persisted credentials.
-  - Job `lint`: installs `ansible==14.2.0 ansible-lint==26.11.1`, runs the syntax check and
-    `ansible-lint`, and fails on `DEPRECATION WARNING` in either output.
+  - Job `lint`: installs `ansible==14.2.0 ansible-lint==26.11.1 'cryptography<51'`, runs the syntax
+    check and `ansible-lint`, and fails on a deprecation warning in either output, as Task 1 does.
   - Job `install`: matrix `ubuntu:24.04`, `debian:13`, without `fail-fast`; installs
-    `ansible==14.2.0` and runs `tests/install.sh ${{ matrix.image }}`.
+    `ansible==14.2.0 'cryptography<51'` and runs `tests/install.sh ${{ matrix.image }}`.
 - [ ] **Step 2: check.** `ansible-lint` still passes. Each `run` command works locally as written.
   The proof on GitHub's runners is the pull request's own run.
 - [ ] **Step 3: commit** `Run the lint and install checks on every pull request`.
