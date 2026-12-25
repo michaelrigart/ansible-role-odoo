@@ -13,7 +13,7 @@ inside the container, so this role has no `tests/cases.sh`.
 **Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/609a894b6ab9e0be755699931f11b58093425dab/docs/superpowers/specs/2026-12-25-standard-ci-design.md)
 in `michaelrigart/ansible-role-aliases`, step 4
 
-**Status:** In progress
+**Status:** Implemented by the pull request from `feat/standard-ci`; Task 4 runs on that pull request
 
 ## Constraints
 
@@ -25,6 +25,7 @@ in `michaelrigart/ansible-role-aliases`, step 4
 - `tasks`, `handlers`, `templates`, `defaults` and the test cases do not change. A fault in the role itself
   is parked, not fixed.
 - Every YAML file directly in `tests/` is a playbook. `test.yml` and `refuse.yml` both are; nothing moves.
+- The tests that need a container run in CI on the pull request, not locally.
 - The merge waits until aliases `v1.0.0` is published. Nothing in this plan pushes a tag.
 
 ## Task 1: The lint contract
@@ -33,12 +34,12 @@ in `michaelrigart/ansible-role-aliases`, step 4
 
 **Files:** create `tests/lint.sh`, `tests/requirements.txt`; modify `.ansible-lint`
 
-- [ ] **Step 1:** Copy `tests/lint.sh` (executable) and `.ansible-lint`; write `tests/requirements.txt`.
-- [ ] **Step 2:** With exactly those requirements installed, `tests/lint.sh` exits 0. The copied
+- [x] **Step 1:** Copy `tests/lint.sh` (executable) and `.ansible-lint`; write `tests/requirements.txt`.
+- [x] **Step 2:** With exactly those requirements installed, `tests/lint.sh` exits 0. The copied
   `.ansible-lint` sets the `production` profile.
-- [ ] **Step 3:** With `host:` for `hosts:` in `tests/refuse.yml`, and a stand-in `ansible-lint` that exits
+- [x] **Step 3:** With `host:` for `hosts:` in `tests/refuse.yml`, and a stand-in `ansible-lint` that exits
   0, it exits non-zero: the second playbook is checked too, which today's CI does not do. Restore it.
-- [ ] **Step 4:** Commit: `Lint every test playbook with the shared settings`
+- [x] **Step 4:** Commit: `Lint every test playbook with the shared settings`
 
 ## Task 2: One entry point for the tests
 
@@ -46,12 +47,9 @@ in `michaelrigart/ansible-role-aliases`, step 4
 
 **Files:** rename `tests/install.sh` to `tests/run.sh` with `git mv`
 
-- [ ] **Step 1:** Rename it and correct its usage text. Nothing else in it changes.
-- [ ] **Step 2:** `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` exit 0. Without an argument it
-  exits non-zero.
-- [ ] **Step 3:** With `0600` for `0640` as the expected mode of the configuration in `tests/test.yml`,
-  `tests/run.sh debian:13` exits non-zero at `Check the installation`. Restore it.
-- [ ] **Step 4:** Commit: `Name the test entry point like the other roles`
+- [x] **Step 1:** Rename it and correct its usage text. Nothing else in it changes.
+- [x] **Step 2:** `bash -n tests/run.sh` passes, and without an argument it exits non-zero.
+- [x] **Step 3:** Commit: `Name the test entry point like the other roles`
 
 ## Task 3: The workflow and the README
 
@@ -59,13 +57,13 @@ in `michaelrigart/ansible-role-aliases`, step 4
 
 **Files:** modify `.github/workflows/ci.yml`, `README.md`
 
-- [ ] **Step 1:** Copy `ci.yml`. The object ids of the three copied files equal those in aliases.
-- [ ] **Step 2:** Use `michaelrigart.odoo` in the README's example. `meta/main.yml` already has
+- [x] **Step 1:** Copy `ci.yml`. The object ids of the three copied files equal those in aliases.
+- [x] **Step 2:** Use `michaelrigart.odoo` in the README's example. `meta/main.yml` already has
   `namespace: michaelrigart`. `MichaelRigart.` appears nowhere in `README.md`, `meta` or `tests`.
-- [ ] **Step 3:** Galaxy's importer 0.4.45, in scratch, loads the role: name `odoo`, namespace
+- [x] **Step 3:** Galaxy's importer 0.4.45, in scratch, loads the role: name `odoo`, namespace
   `michaelrigart`, no error.
-- [ ] **Step 4:** `tests/lint.sh` passes.
-- [ ] **Step 5:** Commit: `Run the standard CI and publish from a version tag`
+- [x] **Step 4:** `tests/lint.sh` passes.
+- [x] **Step 5:** Commit: `Run the standard CI and publish from a version tag`
 
 ## Task 4: On GitHub
 
@@ -74,7 +72,10 @@ in `michaelrigart/ansible-role-aliases`, step 4
 - [ ] **Step 1:** Compare the three copied files with aliases again, right before the pre-merge review.
 - [ ] **Step 2:** Push the branch and open the pull request, on hold, with the table below and a link to
   the spec. `lint`, both `role` jobs and `ci` are green; `publish` is skipped.
-- [ ] **Step 3:** Lift the hold once the `publish` job of `v1.0.0` in aliases is green and the copied files
+- [ ] **Step 3:** Push one commit that expects mode `0600` instead of `0640` for the configuration in
+  `tests/test.yml`. Both `role` jobs fail at `Check the installation`, and `ci` is red, not skipped. Then
+  put the branch back on the reviewed head with `--force-with-lease`, and wait for green.
+- [ ] **Step 4:** Lift the hold once the `publish` job of `v1.0.0` in aliases is green and the copied files
   still equal those on its `main`.
 
 ## Old and new
