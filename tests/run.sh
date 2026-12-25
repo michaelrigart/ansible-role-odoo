@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-image=${1:?usage: tests/install.sh <image>}
+image=${1:?usage: tests/run.sh <image>}
 tests=$(cd "$(dirname "$0")" && pwd)
 tag="odoo-role-test-${image//[^a-z0-9]/-}"
 name="$tag-$$"
