@@ -69,7 +69,7 @@ Example Playbook
 ```yaml
 - hosts: servers
   roles:
-     - { role: MichaelRigart.odoo, become: true }
+     - { role: michaelrigart.odoo, become: true }
 ```
 
 License
