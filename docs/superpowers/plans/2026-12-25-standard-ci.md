@@ -34,8 +34,8 @@ in `michaelrigart/ansible-role-aliases`, step 4
 **Files:** create `tests/lint.sh`, `tests/requirements.txt`; modify `.ansible-lint`
 
 - [ ] **Step 1:** Copy `tests/lint.sh` (executable) and `.ansible-lint`; write `tests/requirements.txt`.
-- [ ] **Step 2:** With exactly those requirements installed, `tests/lint.sh` exits 0, names both playbooks
-  and ends with `Profile 'production' was required, and it passed`.
+- [ ] **Step 2:** With exactly those requirements installed, `tests/lint.sh` exits 0. The copied
+  `.ansible-lint` sets the `production` profile.
 - [ ] **Step 3:** With `host:` for `hosts:` in `tests/refuse.yml`, and a stand-in `ansible-lint` that exits
   0, it exits non-zero: the second playbook is checked too, which today's CI does not do. Restore it.
 - [ ] **Step 4:** Commit: `Lint every test playbook with the shared settings`
@@ -47,8 +47,8 @@ in `michaelrigart/ansible-role-aliases`, step 4
 **Files:** rename `tests/install.sh` to `tests/run.sh` with `git mv`
 
 - [ ] **Step 1:** Rename it and correct its usage text. Nothing else in it changes.
-- [ ] **Step 2:** `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` end with `<image>: passed`,
-  exit 0. Without an argument: usage, non-zero.
+- [ ] **Step 2:** `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` exit 0. Without an argument it
+  exits non-zero.
 - [ ] **Step 3:** With `0600` for `0640` as the expected mode of the configuration in `tests/test.yml`,
   `tests/run.sh debian:13` exits non-zero at `Check the installation`. Restore it.
 - [ ] **Step 4:** Commit: `Name the test entry point like the other roles`
@@ -84,11 +84,16 @@ in `michaelrigart/ansible-role-aliases`, step 4
 | Syntax check of `tests/test.yml` | `tests/lint.sh`, for `tests/refuse.yml` too |
 | `ansible-lint`, profile `production` | the same, plus `strict` (a warning fails too) and `offline` |
 | No deprecation warning in either | the same |
-| `tests/install.sh` on `ubuntu:24.04` and `debian:13` | `tests/run.sh`, on the same two |
-| – installs twice, Odoo answers, second run changes nothing | the same |
-| – `--tags configuration` with another `odoo_config` | the same |
-| – `--tags package` twice with other `odoo_directories` | the same |
-| – stops at a path that `odoo` redirected, three cases | the same |
-| – no deprecation warning in any run | the same |
+| `tests/install.sh` on `ubuntu:24.04` and `debian:13` | `tests/run.sh`, on the same two, with every check below |
+| Odoo answers on port 8069 and reaches its database | `tests/test.yml`, unchanged |
+| The service is active and enabled | `tests/test.yml`, unchanged |
+| The process runs as `odoo`, with `odoo_config` on its command line | `tests/test.yml`, unchanged |
+| Odoo is version 20.0; wkhtmltopdf is the build with patched Qt | `tests/test.yml`, unchanged |
+| The configuration belongs to `odoo` with mode `0640` | `tests/test.yml`, unchanged |
+| A second run with the defaults changes nothing | `tests/run.sh`, unchanged |
+| `--tags configuration` with `odoo_config=/etc/odoo.conf`: the service uses that file, and it holds `admin_passwd` | `tests/run.sh` and `tests/test.yml`, unchanged |
+| `--tags package` with two other `odoo_directories`: a second run changes nothing, and both belong to `odoo:odoo` with mode `750` | `tests/run.sh`, unchanged |
+| The role stops, and leaves root's directory alone, at a configuration in a linked directory, at a linked configuration file, and at two directories behind a link | `tests/refuse.yml`, called three times by `tests/run.sh`, unchanged |
+| No run prints a deprecation warning | `tests/run.sh`, unchanged |
 | `ansible` 14.2.0 | `ansible` 14.7.0 with `ansible-core` 2.21.7 |
 | On pull requests | also on pushes to `main` and on version tags |
